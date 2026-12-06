@@ -11,7 +11,7 @@ from supabase import create_client, Client
 # Configuración de la página
 st.set_page_config(
     page_title="OLINUTS - Control de Ventas",
-    page_icon="👑",
+    page_icon="🥜",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -34,6 +34,9 @@ if 'filtro_inv' not in st.session_state:
 
 if 'carrito_ventas' not in st.session_state:
     st.session_state['carrito_ventas'] = []
+
+if 'logo_temporal_b64' not in st.session_state:
+    st.session_state['logo_temporal_b64'] = ""
 
 # --- CONEXIÓN A SUPABASE VÍA API REST HTTP ---
 @st.cache_resource
@@ -87,7 +90,7 @@ def obtener_tasa_bcv():
 
     return 880.12
 
-# --- FUNCIONES DE NAVEGACIÓN ---
+# --- FUNCIONES DE NAVEGACIÓN Y UTILIDADES ---
 def ir_a_seccion(nombre_seccion):
     st.session_state['menu_radio'] = nombre_seccion
 
@@ -104,8 +107,34 @@ def archivo_a_base64(uploaded_file):
     if uploaded_file is not None:
         bytes_data = uploaded_file.getvalue()
         base64_str = base64.b64encode(bytes_data).decode('utf-8')
-        mime_type = uploaded_file.type
+        mime_type = uploaded_file.type or "image/jpeg"
         return f"data:{mime_type};base64,{base64_str}"
+    return ""
+
+def ruta_a_base64(ruta_archivo):
+    try:
+        with open(ruta_archivo, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("utf-8")
+        ext = os.path.splitext(ruta_archivo)[1].lower()
+        mime = "image/png" if ext == ".png" else "image/jpeg"
+        return f"data:{mime};base64,{b64}"
+    except Exception:
+        return ""
+
+def obtener_src_logo():
+    for nombre_archivo in ["logo_olinuts.jpg", "logo_olinuts.jpeg", "logo_olinuts.png", "logo.jpg", "logo.png"]:
+        if os.path.exists(nombre_archivo):
+            src = ruta_a_base64(nombre_archivo)
+            if src:
+                return src
+
+    if st.session_state.get("logo_temporal_b64"):
+        return st.session_state["logo_temporal_b64"]
+
+    logo_secret = str(st.secrets.get("LOGO_URL", "")).strip()
+    if logo_secret:
+        return logo_secret
+
     return ""
 
 def limpiar_float(valor, por_defecto=0.0):
@@ -116,14 +145,14 @@ def limpiar_float(valor, por_defecto=0.0):
     except (ValueError, TypeError):
         return float(por_defecto)
 
-# --- ESTILOS CSS ---
+# --- ESTILOS CSS (PALETA VERDE / VERDE AZULADO OLINUTS) ---
 st.markdown("""
 <style>
     html, body, [class*="css"], .stMarkdown, p, div, label {
         font-size: 18px !important;
     }
     .stApp {
-        background-color: #F5F2EB;
+        background-color: #F2F6F4;
     }
     .stTextInput input, .stNumberInput input, .stSelectbox div[data-baseweb="select"], .stDateInput input {
         font-size: 18px !important;
@@ -133,74 +162,104 @@ st.markdown("""
         font-weight: bold !important;
         padding: 10px 16px !important;
     }
+    .sidebar-logo-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 8px auto 12px auto;
+    }
+    .sidebar-logo-img {
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 3px solid #2E6B5E;
+        box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.12);
+    }
+    .sidebar-logo-fallback {
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        background-color: #2E5A68;
+        color: #F7C59F;
+        border: 3px solid #2E6B5E;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.12);
+    }
     .header-container {
-        background-color: #FFDE59;
-        padding: 22px 20px 12px 20px;
+        background: linear-gradient(135deg, #2E6B5E 0%, #245261 100%);
+        padding: 22px 20px 16px 20px;
         border-bottom-left-radius: 20px;
         border-bottom-right-radius: 20px;
         margin-top: -60px;
         margin-bottom: 20px;
+        box-shadow: 0px 4px 12px rgba(36, 82, 97, 0.18);
     }
     .header-title {
         font-size: 28px !important;
         font-weight: bold;
-        color: #111111;
+        color: #FFFFFF;
         margin: 0;
     }
     .header-subtitle {
         font-size: 16px !important;
-        color: #555555;
-        margin-bottom: 10px;
+        color: #DCECE7;
+        margin-bottom: 6px;
     }
-    .section-header-yellow {
-        background-color: #FFDE59;
+    .section-header-green {
+        background-color: #2E6B5E;
         padding: 14px 18px;
         border-radius: 12px;
-        color: #111111;
+        color: #FFFFFF;
         font-size: 22px !important;
         font-weight: bold;
         text-align: center;
         margin-bottom: 12px;
-        box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.05);
+        box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.08);
     }
-    .sub-header-yellow {
-        background-color: #FFEE99;
-        border: 1px solid #FBC02D;
+    .sub-header-green {
+        background-color: #E2F0EB;
+        border: 1px solid #6BA394;
         padding: 12px 16px;
         border-radius: 10px;
-        color: #222222;
+        color: #1B3B34;
         font-size: 18px !important;
         font-weight: bold;
         margin-top: 18px;
         margin-bottom: 18px;
     }
     .tasa-card {
-        background-color: #FFF9C4;
-        border: 1px solid #FBC02D;
+        background-color: #E6F3EE;
+        border: 1.5px solid #3B7A6B;
         border-radius: 12px;
         padding: 12px 16px;
         margin-bottom: 15px;
         text-align: center;
         font-weight: bold;
-        color: #333333;
+        color: #1A3A33;
         font-size: 19px !important;
     }
     .business-card {
         background-color: #FFFFFF;
         border-radius: 16px;
         padding: 22px;
+        border-left: 5px solid #2E6B5E;
         box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.05);
         margin-bottom: 20px;
     }
     .card-title { font-size: 20px !important; font-weight: 600; color: #333; }
     .card-amount { font-size: 36px !important; font-weight: bold; color: #111; }
-    .amount-green { color: #00A86B; font-weight: bold; font-size: 22px !important; }
-    .amount-red { color: #E53935; font-weight: bold; font-size: 22px !important; }
+    .amount-green { color: #257A5B; font-weight: bold; font-size: 22px !important; }
+    .amount-red { color: #C62828; font-weight: bold; font-size: 22px !important; }
     .stat-card {
         background-color: #FFFFFF;
         border-radius: 14px;
         padding: 16px;
-        border: 1px solid #EEEEEE;
+        border: 1px solid #D8E6E1;
     }
 
     /* ESTILOS TABLA ALMANAQUE */
@@ -219,42 +278,42 @@ st.markdown("""
         table-layout: fixed;
     }
     .calendar-table th {
-        background-color: #FFDE59;
-        color: #111111;
+        background-color: #2E6B5E;
+        color: #FFFFFF;
         text-align: center;
         padding: 8px 2px;
         font-size: 14px !important;
         font-weight: bold;
-        border: 1px solid #E0E0E0;
+        border: 1px solid #D5E2DD;
     }
     .calendar-table td {
         width: 14.28%;
         height: 65px;
         vertical-align: top;
         padding: 4px;
-        border: 1px solid #E0E0E0;
+        border: 1px solid #D5E2DD;
         background-color: #FFFFFF;
         text-align: center;
     }
     .calendar-table td.empty-day {
-        background-color: #FAFAFA;
+        background-color: #F7FAF9;
     }
     .calendar-table td.active-day {
-        background-color: #FFFDE7;
-        border: 1.5px solid #FBC02D;
+        background-color: #E7F4EF;
+        border: 1.5px solid #2E6B5E;
     }
     .day-number {
         font-weight: bold;
         font-size: 14px !important;
-        color: #222;
+        color: #1B3B34;
         display: block;
         margin-bottom: 2px;
     }
     .day-amount {
         font-size: 11px !important;
         font-weight: bold;
-        color: #00A86B;
-        background-color: #E8F5E9;
+        color: #1E6B4F;
+        background-color: #CFE9DF;
         padding: 2px 3px;
         border-radius: 4px;
         display: block;
@@ -264,7 +323,7 @@ st.markdown("""
     /* ESTILOS CATÁLOGO DE PRODUCTOS */
     .product-card {
         background-color: #FFFFFF;
-        border: 1px solid #E0E0E0;
+        border: 1px solid #D5E2DD;
         border-radius: 18px;
         padding: 16px;
         margin-bottom: 14px;
@@ -274,7 +333,7 @@ st.markdown("""
         box-shadow: 0px 3px 8px rgba(0, 0, 0, 0.03);
     }
     .product-icon-box {
-        background-color: #F3E5F5;
+        background-color: #E3EFEA;
         border-radius: 14px;
         width: 75px;
         height: 75px;
@@ -296,7 +355,7 @@ st.markdown("""
     .product-title {
         font-size: 20px !important;
         font-weight: bold;
-        color: #222222;
+        color: #1B3B34;
         margin-bottom: 4px;
     }
     .badge-no-stock {
@@ -310,8 +369,8 @@ st.markdown("""
         margin-bottom: 6px;
     }
     .badge-low-stock {
-        background-color: #FFF3E0;
-        color: #E65100;
+        background-color: #E3F2ED;
+        color: #245261;
         font-size: 14px !important;
         font-weight: bold;
         padding: 4px 10px;
@@ -320,8 +379,8 @@ st.markdown("""
         margin-bottom: 6px;
     }
     .badge-in-stock {
-        background-color: #E8F5E9;
-        color: #2E7D32;
+        background-color: #DCF0E7;
+        color: #1E6B4F;
         font-size: 14px !important;
         font-weight: bold;
         padding: 4px 10px;
@@ -336,22 +395,38 @@ st.markdown("""
     }
     .product-price-bs {
         font-size: 14px !important;
-        color: #666666;
+        color: #556660;
     }
 </style>
 """, unsafe_allow_html=True)
 
 tasa_bcv_auto = obtener_tasa_bcv()
 
-# --- MENÚ LATERAL ---
-# Logotipo con el maní (Nuts) perfectamente visible arriba de OLINUTS
-st.sidebar.markdown("""
-    <div style="text-align: center; margin-bottom: 10px;">
-        <span style="font-size: 65px;">🥜</span>
-    </div>
-""", unsafe_allow_html=True)
+# --- MENÚ LATERAL CON LOGO DE PERFIL ---
+logo_src = obtener_src_logo()
+if logo_src:
+    st.sidebar.markdown(f"""
+        <div class="sidebar-logo-wrap">
+            <img src="{logo_src}" alt="Logo Olinuts" class="sidebar-logo-img">
+        </div>
+    """, unsafe_allow_html=True)
+else:
+    st.sidebar.markdown("""
+        <div class="sidebar-logo-wrap">
+            <div class="sidebar-logo-fallback">
+                <span style="font-size: 36px;">🥜</span>
+                <span style="font-size: 13px; color: #FFFFFF;">Olinuts.</span>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
 
 st.sidebar.title("OLINUTS")
+
+with st.sidebar.expander("🖼️ Cambiar Logo de Perfil"):
+    logo_subido = st.file_uploader("Sube tu logo circular", type=["png", "jpg", "jpeg"], key="up_logo_perfil")
+    if logo_subido is not None:
+        st.session_state["logo_temporal_b64"] = archivo_a_base64(logo_subido)
+        st.rerun()
 
 tasa_oficial = st.sidebar.number_input("💵 Tasa BCV Hoy (Bs/$)", min_value=1.0, value=tasa_bcv_auto, format="%.2f")
 
@@ -374,7 +449,7 @@ menu = st.sidebar.radio("Ir a:", opciones_menu, key='menu_radio')
 if menu == "🏠 Inicio / Dashboard":
     st.markdown("""
         <div class="header-container">
-            <div class="header-title">👑 OLINUTS</div>
+            <div class="header-title">🥜 OLINUTS</div>
             <div class="header-subtitle">Gustavo Oliveira / Propietario</div>
         </div>
     """, unsafe_allow_html=True)
@@ -479,7 +554,7 @@ if menu == "🏠 Inicio / Dashboard":
 elif menu == "🛒 Registrar Venta":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">🛒 Registrar Venta</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">🛒 Registrar Venta</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_v", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
     
@@ -494,11 +569,11 @@ elif menu == "🛒 Registrar Venta":
     else:
         col_f, col_c = st.columns(2)
         with col_f:
-            st.markdown('<div class="sub-header-yellow">📅 Fecha de la Venta</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sub-header-green">📅 Fecha de la Venta</div>', unsafe_allow_html=True)
             fecha_venta_elegida = st.date_input("Selecciona la fecha de la venta", value=date.today())
 
         with col_c:
-            st.markdown('<div class="sub-header-yellow">👤 Cliente</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sub-header-green">👤 Cliente</div>', unsafe_allow_html=True)
             busqueda_cliente_rv = st.text_input("🔍 Buscar Cliente...", placeholder="Escribe el nombre del cliente", key="busq_cli_rv")
             
             if not df_clientes.empty and busqueda_cliente_rv.strip() != "":
@@ -536,7 +611,7 @@ elif menu == "🛒 Registrar Venta":
 
         st.divider()
 
-        st.markdown('<div class="sub-header-yellow">📦 Agregar Productos al Pedido</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">📦 Agregar Productos al Pedido</div>', unsafe_allow_html=True)
         
         busqueda_prod_rv = st.text_input("🔍 Buscar Producto...", placeholder="Escribe para buscar un producto...", key="busq_prod_rv")
         
@@ -583,7 +658,7 @@ elif menu == "🛒 Registrar Venta":
                         })
                         st.rerun()
 
-        st.markdown('<div class="sub-header-yellow">🛒 Resumen del Carrito de Ventas</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">🛒 Resumen del Carrito de Ventas</div>', unsafe_allow_html=True)
         
         if len(st.session_state['carrito_ventas']) == 0:
             st.info("🛒 Tu carrito está vacío.")
@@ -657,11 +732,11 @@ elif menu == "🛒 Registrar Venta":
 elif menu == "💰 Transacciones Pagadas":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">💰 Transacciones Pagadas</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">💰 Transacciones Pagadas</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_tp", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
 
-    st.markdown('<div class="sub-header-yellow">📅 Filtrar Pagos por Fecha</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header-green">📅 Filtrar Pagos por Fecha</div>', unsafe_allow_html=True)
     
     col_f1, col_f2 = st.columns(2)
     with col_f1:
@@ -733,7 +808,7 @@ elif menu == "💰 Transacciones Pagadas":
 elif menu == "👥 Clientes y Cuentas por Cobrar":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">👥 Gestión de Clientes</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">👥 Gestión de Clientes</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_c", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
 
@@ -749,7 +824,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
     submenu = st.session_state['subseccion_clientes']
 
     if submenu == "📋 Listado General":
-        st.markdown('<div class="sub-header-yellow">📋 Listado General de Clientes</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">📋 Listado General de Clientes</div>', unsafe_allow_html=True)
         res_c = supabase.table("clientes").select("id, nombre, telefono").order("nombre").execute()
         df_cli = pd.DataFrame(res_c.data)
         
@@ -762,7 +837,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
             st.info("No hay clientes registrados.")
 
     elif submenu == "➕ Agregar Cliente":
-        st.markdown('<div class="sub-header-yellow">➕ Agregar Nuevo Cliente</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">➕ Agregar Nuevo Cliente</div>', unsafe_allow_html=True)
         nombre_cliente = st.text_input("Nombre Completo del Cliente", key="inp_add_cli_n")
         telefono_cliente = st.text_input("Número de Teléfono / WhatsApp", key="inp_add_cli_t")
         if st.button("💾 Guardar Cliente", type="primary", use_container_width=True):
@@ -780,7 +855,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
                 st.error("El nombre no puede estar vacío.")
 
     elif submenu == "✏️ Editar / Eliminar":
-        st.markdown('<div class="sub-header-yellow">✏️ Editar o Eliminar Cliente</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">✏️ Editar o Eliminar Cliente</div>', unsafe_allow_html=True)
         res_c = supabase.table("clientes").select("*").order("nombre").execute()
         df_cli_edit = pd.DataFrame(res_c.data)
 
@@ -836,7 +911,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
             col_m1.metric("Total USD por Cobrar", f"${total_general:,.2f}")
             col_m2.metric("Total Bs. por Cobrar", f"Bs. {total_general * tasa_oficial:,.2f}")
             
-            st.markdown('<div class="sub-header-yellow">💵 Registrar Abono / Recordatorio</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sub-header-green">💵 Registrar Abono / Recordatorio</div>', unsafe_allow_html=True)
             
             opciones_deudores = {f"{row['Cliente']} (Monto: ${row['Saldo Pendiente ($)']:,.2f})": row for _, row in df_deudas_resumen.iterrows()}
             cliente_sel_str = st.selectbox("Selecciona el Cliente", list(opciones_deudores.keys()))
@@ -933,7 +1008,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
                         st.error(f"❌ Error al borrar el registro: {e}")
 
             st.divider()
-            st.markdown('<div class="sub-header-yellow">📋 Registro General de Clientes Deudores (Detalle por Compra)</div>', unsafe_allow_html=True)
+            st.markdown('<div class="sub-header-green">📋 Registro General de Clientes Deudores (Detalle por Compra)</div>', unsafe_allow_html=True)
             
             busq_deudor = st.text_input("🔍 Filtrar por nombre de cliente...", placeholder="Escribe el nombre del cliente...")
             
@@ -958,13 +1033,13 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
             if busq_deudor.strip() != "":
                 st.markdown(f"""
                     <div style="
-                        background-color: #FFF3E0; 
-                        border: 2px solid #FB8C00; 
+                        background-color: #E7F4EF; 
+                        border: 2px solid #2E6B5E; 
                         border-radius: 12px; 
                         padding: 16px; 
                         margin-top: 15px; 
                         text-align: center;">
-                        <span style="font-size: 18px; color: #E65100; font-weight: bold;">💰 Total a pagar cliente '{busq_deudor.strip()}':</span><br>
+                        <span style="font-size: 18px; color: #1E6B4F; font-weight: bold;">💰 Total a pagar cliente '{busq_deudor.strip()}':</span><br>
                         <span style="font-size: 28px; font-weight: bold; color: #111111;">${total_deuda_filtrada:,.2f} USD</span><br>
                         <span style="font-size: 16px; color: #555555; font-weight: bold;">(~ Bs. {total_deuda_filtrada_bs:,.2f})</span>
                     </div>
@@ -973,7 +1048,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
                 st.markdown(f"""
                     <div style="
                         background-color: #FFFFFF; 
-                        border: 1px solid #E0E0E0; 
+                        border: 1px solid #D5E2DD; 
                         border-radius: 12px; 
                         padding: 14px; 
                         margin-top: 15px; 
@@ -990,7 +1065,7 @@ elif menu == "👥 Clientes y Cuentas por Cobrar":
 elif menu == "📦 Productos e Inventario":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">📦 Gestión de Inventario</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">📦 Gestión de Inventario</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_p", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
 
@@ -1095,7 +1170,7 @@ elif menu == "📦 Productos e Inventario":
             st.info("No hay productos registrados en el inventario.")
 
     elif sub_inv == "➕ Agregar Nuevo Producto":
-        st.markdown('<div class="sub-header-yellow">➕ Agregar Nuevo Producto</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">➕ Agregar Nuevo Producto</div>', unsafe_allow_html=True)
         
         uploaded_img = st.file_uploader("📷 Subir Fotografía del Producto (PNG, JPG, JPEG)", type=["png", "jpg", "jpeg"], key="up_img_new")
         imagen_url_txt = st.text_input("🔗 O pegar URL de la Imagen (Opcional)", placeholder="https://ejemplo.com/imagen.jpg", key="txt_img_new")
@@ -1196,7 +1271,7 @@ elif menu == "📦 Productos e Inventario":
 elif menu == "💸 Gastos y Proveedores":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">💸 Gastos y Materia Prima</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">💸 Gastos y Materia Prima</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_g", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
 
@@ -1210,7 +1285,7 @@ elif menu == "💸 Gastos y Proveedores":
     sub_gasto = st.session_state['subseccion_gastos']
 
     if sub_gasto == "📋 Registrar / Ver Gastos":
-        st.markdown('<div class="sub-header-yellow">➕ Registrar Nuevo Gasto o Materia Prima</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">➕ Registrar Nuevo Gasto o Materia Prima</div>', unsafe_allow_html=True)
         
         try:
             res_prov = supabase.table("proveedores").select("*").order("nombre").execute()
@@ -1256,7 +1331,7 @@ elif menu == "💸 Gastos y Proveedores":
                     st.error(f"❌ Error al guardar el gasto: {e}")
 
         st.divider()
-        st.markdown('<div class="sub-header-yellow">📋 Historial de Gastos Registrados</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">📋 Historial de Gastos Registrados</div>', unsafe_allow_html=True)
         
         try:
             res_gastos_all = supabase.table("gastos").select("id, descripcion, categoria, monto_usd, fecha, proveedor_id, proveedores(nombre)").order("fecha", desc=True).execute()
@@ -1329,7 +1404,7 @@ elif menu == "💸 Gastos y Proveedores":
                         st.error(f"❌ Error al eliminar el gasto: {e}")
 
     elif sub_gasto == "🏭 Gestión de Proveedores":
-        st.markdown('<div class="sub-header-yellow">🏭 Directorio de Proveedores</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">🏭 Directorio de Proveedores</div>', unsafe_allow_html=True)
 
         try:
             res_p = supabase.table("proveedores").select("*").order("nombre").execute()
@@ -1341,7 +1416,7 @@ elif menu == "💸 Gastos y Proveedores":
             st.dataframe(df_provs_dir[['id', 'nombre', 'contacto', 'telefono', 'notas']], use_container_width=True)
 
         st.divider()
-        st.markdown('<div class="sub-header-yellow">➕ Registrar Nuevo Proveedor</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header-green">➕ Registrar Nuevo Proveedor</div>', unsafe_allow_html=True)
         
         p_nombre = st.text_input("Nombre de la Empresa / Proveedor", key="add_prov_n")
         c1, c2 = st.columns(2)
@@ -1371,7 +1446,7 @@ elif menu == "💸 Gastos y Proveedores":
 elif menu == "📅 Almanaque de Ventas":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">📅 Almanaque de Ventas</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">📅 Almanaque de Ventas</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_cal", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
 
@@ -1401,7 +1476,7 @@ elif menu == "📅 Almanaque de Ventas":
         df_ventas_mes['dia'] = pd.to_datetime(df_ventas_mes['fecha']).dt.day
         ventas_por_dia = df_ventas_mes.groupby('dia')['ingreso'].sum().to_dict()
 
-    st.markdown('<div class="sub-header-yellow">🗓️ Calendario de Ventas del Mes</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header-green">🗓️ Calendario de Ventas del Mes</div>', unsafe_allow_html=True)
 
     cal = calendar.monthcalendar(anio_sel, mes_sel)
     
@@ -1425,7 +1500,7 @@ elif menu == "📅 Almanaque de Ventas":
 
     st.divider()
 
-    st.markdown('<div class="sub-header-yellow">🔍 Consultar Operaciones de un Día Específico</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header-green">🔍 Consultar Operaciones de un Día Específico</div>', unsafe_allow_html=True)
     
     num_dias_mes = calendar.monthrange(anio_sel, mes_sel)[1]
     opciones_dias = list(range(1, num_dias_mes + 1))
@@ -1473,11 +1548,11 @@ elif menu == "📅 Almanaque de Ventas":
 elif menu == "📈 Reportes y Métricas":
     col_header, col_home = st.columns([3, 1])
     with col_header:
-        st.markdown('<div class="section-header-yellow">📈 Reportes Financieros</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-header-green">📈 Reportes Financieros</div>', unsafe_allow_html=True)
     with col_home:
         st.button("🏠 Volver al Inicio", key="btn_home_r", on_click=ir_a_seccion, args=("🏠 Inicio / Dashboard",), use_container_width=True)
 
-    st.markdown('<div class="sub-header-yellow">📅 Filtrar Reporte por Año y Mes</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header-green">📅 Filtrar Reporte por Año y Mes</div>', unsafe_allow_html=True)
     
     col_rep_an, col_rep_me = st.columns(2)
     with col_rep_an:
